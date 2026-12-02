@@ -257,6 +257,45 @@ fn terminal_argv_with<S: AsRef<str>>(
     None
 }
 
+/// Where the terminal [`terminal_argv`] opens is chosen, so a message about
+/// it can say where to pick another.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TerminalSetting {
+    /// `omarchy default terminal`, which writes xdg-terminals.list
+    Omarchy,
+    /// xdg-terminal-exec's `~/.config/xdg-terminals.list`
+    XdgTerminalsList,
+    /// `$TERMINAL`, or the first one installed when it is unset
+    TerminalVariable,
+}
+
+/// The [`TerminalSetting`] behind a `terminal_argv` result.
+pub fn terminal_setting<S: AsRef<str>>(argv: &[S]) -> TerminalSetting {
+    terminal_setting_with(argv, &|n| which(OsStr::new(n)))
+}
+
+fn terminal_setting_with<S: AsRef<str>>(
+    argv: &[S],
+    which: &dyn Fn(&str) -> Option<PathBuf>,
+) -> TerminalSetting {
+    let first = argv.first().map(|a| a.as_ref()).unwrap_or_default();
+    if Path::new(first).file_name() != Some(OsStr::new("xdg-terminal-exec")) {
+        TerminalSetting::TerminalVariable
+    } else if which("omarchy-default-terminal").is_some() {
+        TerminalSetting::Omarchy
+    } else {
+        TerminalSetting::XdgTerminalsList
+    }
+}
+
+/// The desktop id in `xdg-terminal-exec --print-id`'s output
+/// ("com.mitchellh.ghostty.desktop", without the ":action" it can carry).
+pub fn print_id_desktop_id(output: &str) -> Option<String> {
+    let line = output.lines().next()?.trim();
+    let id = line.split(':').next()?.trim();
+    id.ends_with(".desktop").then(|| id.to_string())
+}
+
 /// The full-upgrade command this system's own tooling expects.
 pub fn system_update_command() -> String {
     system_update_command_with(&|n| which(OsStr::new(n)))
@@ -339,6 +378,42 @@ mod tests {
             ),
             Some(os(&["xdg-terminal-exec", "true"]))
         );
+    }
+
+    #[test]
+    fn test_where_the_terminal_is_chosen() {
+        let omarchy = |n: &str| Some(Path::new("/usr/bin").join(n));
+        let plain = |n: &str| (n != "omarchy-default-terminal").then(|| PathBuf::from(n));
+        assert_eq!(
+            terminal_setting_with(&["xdg-terminal-exec", "true"], &omarchy),
+            TerminalSetting::Omarchy
+        );
+        assert_eq!(
+            terminal_setting_with(&["xdg-terminal-exec", "true"], &plain),
+            TerminalSetting::XdgTerminalsList
+        );
+        assert_eq!(
+            terminal_setting_with(&["foot", "true"], &omarchy),
+            TerminalSetting::TerminalVariable
+        );
+        assert_eq!(
+            terminal_setting_with::<&str>(&[], &omarchy),
+            TerminalSetting::TerminalVariable
+        );
+    }
+
+    #[test]
+    fn test_the_desktop_id_xdg_terminal_exec_prints() {
+        assert_eq!(
+            print_id_desktop_id("com.mitchellh.ghostty.desktop\n").as_deref(),
+            Some("com.mitchellh.ghostty.desktop")
+        );
+        assert_eq!(
+            print_id_desktop_id("foot.desktop:new-window\n").as_deref(),
+            Some("foot.desktop")
+        );
+        assert_eq!(print_id_desktop_id(""), None);
+        assert_eq!(print_id_desktop_id("error: nothing found"), None);
     }
 
     #[test]

@@ -68,6 +68,38 @@ impl Drop for Busy {
 /// What starts the run once preflight lets it.
 type Go = Rc<dyn Fn(&Win, Busy)>;
 
+/// The desktop id of the terminal `xdg-terminal-exec` opens, when `argv`
+/// goes through it. Blocking: it runs `xdg-terminal-exec --print-id`.
+fn terminal_print_id(argv: &[String]) -> Option<String> {
+    let first = argv.first()?;
+    if Path::new(first).file_name() != Some(std::ffi::OsStr::new("xdg-terminal-exec")) {
+        return None;
+    }
+    let out = std::process::Command::new(first)
+        .arg("--print-id")
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    xdg::print_id_desktop_id(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// The terminal `argv` opens, by the name the desktop shows ("Ghostty"):
+/// its desktop entry's name when `desktop_id` is known, else the command.
+fn terminal_name(argv: &[String], desktop_id: Option<&str>) -> Option<String> {
+    if let Some(id) = desktop_id {
+        if let Some(info) = gio_unix::DesktopAppInfo::new(id) {
+            let name = info.display_name();
+            if !name.is_empty() {
+                return Some(name.to_string());
+            }
+        }
+        return Some(id.trim_end_matches(".desktop").to_string());
+    }
+    let first = Path::new(argv.first()?).file_name()?.to_string_lossy();
+    (first != "xdg-terminal-exec").then(|| first.into_owned())
+}
+
 /// Which updater a row with an update goes to: the same choice its own
 /// Update button makes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -550,9 +582,23 @@ impl Win {
                 ) {
                     Wait::Keep => continue,
                     Wait::Done => break st,
-                    Wait::GiveUp(msg) => {
+                    stop @ (Wait::GiveUp(_) | Wait::NotStarted) => {
+                        let msg = match stop {
+                            Wait::GiveUp(msg) => tr(msg),
+                            _ => {
+                                let a = argv.clone();
+                                let name = gio::spawn_blocking(move || terminal_print_id(&a))
+                                    .await
+                                    .ok()
+                                    .flatten();
+                                postupdate::not_started_message(
+                                    terminal_name(&argv, name.as_deref()).as_deref(),
+                                    xdg::terminal_setting(&argv),
+                                )
+                            }
+                        };
                         if let Some(win) = w.upgrade() {
-                            win.say(&tr(msg), 10);
+                            win.say(&msg, 15);
                             win.after_pacman(true);
                             let argv = run.borrow().command.clone();
                             run.borrow_mut().record.commands.push(CommandRun {
