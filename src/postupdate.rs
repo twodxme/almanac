@@ -36,7 +36,10 @@ pub const PACCACHE: &str = "/usr/bin/paccache";
 pub const QUICK_RETURN: Duration = Duration::from_secs(5);
 /// A terminal that returned at once and has not started the script by now
 /// never will: the window was closed, or the terminal could not run it.
-pub const NO_START: Duration = Duration::from_secs(120);
+/// The script says it started before anything else, the password prompt
+/// included, so a terminal that works says so within a second or two; this
+/// leaves room for a slow cold start, and no more.
+pub const NO_START: Duration = Duration::from_secs(20);
 /// Longer than any update; past it the run is given up on.
 pub const GIVE_UP: Duration = Duration::from_secs(6 * 3600);
 
@@ -210,6 +213,9 @@ pub enum Wait {
     /// it finished, or the window closed before it said how
     Done,
     GiveUp(&'static str),
+    /// the terminal returned at once and never ran the script: it could not
+    /// open a window, or could not run the command (`not_started_message`)
+    NotStarted,
 }
 
 /// One look at the run: `exited_at` is when the terminal's process ended
@@ -232,14 +238,30 @@ pub fn wait_step(
         // the end, so the exit status is unknown.
         Some(at) if at >= QUICK_RETURN => Wait::Done,
         Some(_) if !watching => Wait::GiveUp("Rescan when the update finishes"),
-        Some(_) if status.started.is_none() && elapsed > NO_START => {
-            Wait::GiveUp("The update did not start in the terminal")
-        }
+        Some(_) if status.started.is_none() && elapsed > NO_START => Wait::NotStarted,
         _ if elapsed > GIVE_UP => {
             Wait::GiveUp("Stopped waiting for the update — rescan when it is done")
         }
         _ => Wait::Keep,
     }
+}
+
+/// What `Wait::NotStarted` tells the user: which terminal never ran the
+/// update, and where another one is chosen. `terminal` is its name as the
+/// desktop shows it ("Ghostty"), when it can be told.
+pub fn not_started_message(terminal: Option<&str>, setting: crate::xdg::TerminalSetting) -> String {
+    use crate::i18n::tr;
+    use crate::xdg::TerminalSetting;
+    let what = match terminal {
+        Some(t) => tr("{terminal} closed without running the update.").replace("{terminal}", t),
+        None => tr("The terminal closed without running the update."),
+    };
+    let how = match setting {
+        TerminalSetting::Omarchy => tr("Choose another with “omarchy default terminal”."),
+        TerminalSetting::XdgTerminalsList => tr("Choose another in ~/.config/xdg-terminals.list."),
+        TerminalSetting::TerminalVariable => tr("Set $TERMINAL to another terminal."),
+    };
+    format!("{what} {how}")
 }
 
 // ---- pacman.log and the terminal's output ---------------------------------------
@@ -2234,15 +2256,15 @@ mod tests {
             Wait::Done
         );
         // Never started: given up on, not waited for all night.
-        assert!(matches!(
+        assert_eq!(
             wait_step(
                 NO_START + Duration::from_secs(1),
                 quick,
                 &RunStatus::default(),
                 true
             ),
-            Wait::GiveUp(_)
-        ));
+            Wait::NotStarted
+        );
         assert!(matches!(
             wait_step(GIVE_UP + Duration::from_secs(1), quick, &running, true),
             Wait::GiveUp(_)
@@ -2252,6 +2274,52 @@ mod tests {
             wait_step(Duration::from_secs(2), quick, &RunStatus::default(), false),
             Wait::GiveUp(_)
         ));
+    }
+
+    /// A terminal that cannot open a window (Ghostty on a GPU without
+    /// OpenGL 4.3) returns at once and runs nothing: said within seconds,
+    /// not after two minutes of "running".
+    #[test]
+    fn a_terminal_that_never_runs_the_script_is_named_soon() {
+        let quick = Some(Duration::from_millis(300));
+        let never = RunStatus::default();
+        assert!(NO_START <= Duration::from_secs(30));
+        assert_eq!(
+            wait_step(Duration::from_secs(10), quick, &never, true),
+            Wait::Keep
+        );
+        assert_eq!(
+            wait_step(NO_START + Duration::from_secs(1), quick, &never, true),
+            Wait::NotStarted
+        );
+        // Started, then waiting on a password or a slow mirror: still running.
+        let started = RunStatus {
+            started: Some(1),
+            ..Default::default()
+        };
+        assert_eq!(
+            wait_step(Duration::from_secs(3600), quick, &started, true),
+            Wait::Keep
+        );
+    }
+
+    #[test]
+    fn the_not_started_message_names_the_terminal_and_the_way_out() {
+        use crate::xdg::TerminalSetting;
+        assert_eq!(
+            not_started_message(Some("Ghostty"), TerminalSetting::Omarchy),
+            "Ghostty closed without running the update. \
+             Choose another with “omarchy default terminal”."
+        );
+        assert_eq!(
+            not_started_message(None, TerminalSetting::XdgTerminalsList),
+            "The terminal closed without running the update. \
+             Choose another in ~/.config/xdg-terminals.list."
+        );
+        assert!(
+            not_started_message(Some("kitty"), TerminalSetting::TerminalVariable)
+                .ends_with("Set $TERMINAL to another terminal.")
+        );
     }
 
     #[test]

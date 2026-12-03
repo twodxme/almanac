@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: almanac\n"
 "Report-Msgid-Bugs-To: https://github.com/twodxme/almanac/issues\n"
-"POT-Creation-Date: 2026-10-31 12:28-0700\n"
+"POT-Creation-Date: 2026-12-02 14:48-0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -53,6 +53,27 @@ msgstr ""
 msgid "changed since it was reviewed"
 msgstr ""
 
+#: src/postupdate.rs:256
+#, rust-format
+msgid "{terminal} closed without running the update."
+msgstr ""
+
+#: src/postupdate.rs:257
+msgid "The terminal closed without running the update."
+msgstr ""
+
+#: src/postupdate.rs:260
+msgid "Choose another with “omarchy default terminal”."
+msgstr ""
+
+#: src/postupdate.rs:261
+msgid "Choose another in ~/.config/xdg-terminals.list."
+msgstr ""
+
+#: src/postupdate.rs:262
+msgid "Set $TERMINAL to another terminal."
+msgstr ""
+
 #: src/ui/actions/appimage_add.rs:206
 msgid "Choose an AppImage to track"
 msgstr ""
@@ -73,7 +94,7 @@ msgstr ""
 
 #: src/ui/actions/appimage_add.rs:272 src/ui/actions/link.rs:40
 #: src/ui/actions/link.rs:160 src/ui/history.rs:601 src/ui/news.rs:322
-#: src/ui/plugins/controls.rs:178 src/ui/update_all.rs:400
+#: src/ui/plugins/controls.rs:178 src/ui/update_all.rs:432
 msgid "Cancel"
 msgstr ""
 
@@ -117,7 +138,7 @@ msgstr ""
 #: src/ui/actions/rows.rs:129 src/ui/actions/rows.rs:173
 #: src/ui/actions/update.rs:529 src/ui/ai.rs:963 src/ui/packages/details.rs:322
 #: src/ui/plugins/updates.rs:302 src/ui/shell/columns.rs:710
-#: src/ui/update_all.rs:684
+#: src/ui/update_all.rs:730
 msgid "Update"
 msgstr ""
 
@@ -1516,55 +1537,55 @@ msgstr ""
 msgid "Nothing needs you right now"
 msgstr ""
 
-#: src/ui/update_all.rs:317
+#: src/ui/update_all.rs:349
 msgid "Demo mode: nothing is updated"
 msgstr ""
 
-#: src/ui/update_all.rs:321 src/ui/update_all.rs:333
+#: src/ui/update_all.rs:353 src/ui/update_all.rs:365
 msgid "Update all is already running"
 msgstr ""
 
-#: src/ui/update_all.rs:380
+#: src/ui/update_all.rs:412
 msgid "The update cannot start yet"
 msgstr ""
 
-#: src/ui/update_all.rs:382
+#: src/ui/update_all.rs:414
 msgid "Before updating"
 msgstr ""
 
-#: src/ui/update_all.rs:385
+#: src/ui/update_all.rs:417
 msgid "Starting now would fail part-way."
 msgstr ""
 
-#: src/ui/update_all.rs:387
+#: src/ui/update_all.rs:419
 msgid "The update can go ahead, but this may get in its way."
 msgstr ""
 
-#: src/ui/update_all.rs:402
+#: src/ui/update_all.rs:434
 msgid "Continue anyway"
 msgstr ""
 
-#: src/ui/update_all.rs:405
+#: src/ui/update_all.rs:437
 msgid "Remove it and continue"
 msgstr ""
 
-#: src/ui/update_all.rs:424
+#: src/ui/update_all.rs:456
 msgid "Removing pacman’s lock file"
 msgstr ""
 
-#: src/ui/update_all.rs:433
+#: src/ui/update_all.rs:465
 msgid "The lock file is still there, so the update did not start"
 msgstr ""
 
-#: src/ui/update_all.rs:478 src/ui/update_all.rs:482
+#: src/ui/update_all.rs:510 src/ui/update_all.rs:514
 msgid "No terminal found to run the update in"
 msgstr ""
 
-#: src/ui/update_all.rs:521
+#: src/ui/update_all.rs:553
 msgid "Update running in a terminal — it is checked when it finishes"
 msgstr ""
 
-#: src/ui/update_all.rs:640
+#: src/ui/update_all.rs:686
 msgid "Checking what else needs updating…"
 msgstr ""
 
